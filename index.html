@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Grading System (Admin)</title>
+<style>
+  /* GENERAL STYLES */
+  body { font-family: Arial, sans-serif; background: #121212; color: #f5f5f5; margin:0; padding:20px;}
+  h1, h2 { text-align:center; color:#f5f5f5; }
+  .container { max-width: 1000px; margin:auto; background:#1e1e1e; padding:20px; border-radius:8px; }
+  input, select, button { padding:8px; margin:5px 0; border-radius:4px; border:none; }
+  input, select { background:#2c2c2c; color:#f5f5f5; }
+  button { background:#3a3a3a; color:#f5f5f5; cursor:pointer; transition:0.3s; }
+  button:hover { background:#007bff; }
+  .highlight-red { border:2px solid #ff4d4d; }
+
+  /* TABLE STYLES */
+  table { width:100%; border-collapse:collapse; margin-top:20px; }
+  th, td { border:1px solid #444; padding:8px; text-align:center; }
+  th { background:#007bff; color:white; }
+  tr:nth-child(even) { background:#2a2a2a; }
+  tr:hover { background:#444; }
+
+  /* REMARKS */
+  .passed { color:#00ff00; font-weight:bold; }
+  .failed { color:#ff4d4d; font-weight:bold; }
+  .average-row { background:#333; font-weight:bold; }
+
+  /* BUTTONS */
+  .action-btn { cursor:pointer; padding:5px 10px; border:none; border-radius:4px; }
+  .edit-btn { background:orange; color:white; }
+  .delete-btn { background:red; color:white; }
+  .print-btn { background:#28a745; color:white; margin-top:10px; }
+
+  /* BOXES */
+  .overall-box { margin-top:20px; padding:15px; border-radius:8px; font-size:18px; font-weight:bold; background:#2c2c2c; text-align:center; }
+  .trend-box { margin-top:10px; padding:10px; background:#333; border-radius:6px; font-style:italic; }
+</style>
+</head>
+<body>
+
+<div class="container">
+<h1>Grading System (Admin)</h1>
+
+<h2>Add New Student</h2>
+<input type="text" id="studentId" placeholder="Student ID">
+<input type="text" id="studentName" placeholder="Full Name">
+<button onclick="addStudent()">Add Student</button>
+<div id="studentError" style="color:red;"></div>
+
+
+<h2>Add Grades</h2>
+<select id="selectStudent"></select>
+<select id="semester">
+  <option value="1st Semester">1st Semester</option>
+  <option value="2nd Semester">2nd Semester</option>
+</select>
+<input type="text" id="subject" placeholder="Subject">
+<input type="number" id="prelim" placeholder="Prelim">
+<input type="number" id="midterm" placeholder="Midterm">
+<input type="number" id="prefinal" placeholder="Prefinal">
+<input type="number" id="finals" placeholder="Finals">
+<button onclick="addGrades()">Submit Grades</button>
+
+<h2>Search Student</h2>
+<input type="text" id="searchInput" placeholder="Enter Student ID">
+<button onclick="searchStudent()">Search</button>
+
+<div id="result"></div>
+
+<canvas id="gradeTrend" width="400" height="150" style="margin-top:20px;"></canvas>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+let students = JSON.parse(localStorage.getItem("students")) || [];
+
+function saveData(){ localStorage.setItem("students", JSON.stringify(students)); }
+
+// VALIDATION
+document.getElementById("studentId").addEventListener("input", function(){
+  this.classList.toggle("highlight-red", students.some(s=>s.id===this.value.trim()));
+});
+document.getElementById("studentName").addEventListener("input", function(){
+  this.classList.toggle("highlight-red", students.some(s=>s.name.toLowerCase()===this.value.trim().toLowerCase()));
+});
+
+// ADD STUDENT
+function addStudent(){
+  const idInput = document.getElementById("studentId");
+  const nameInput = document.getElementById("studentName");
+  const errorDiv = document.getElementById("studentError");
+  const id = idInput.value.trim();
+  const name = nameInput.value.trim();
+  errorDiv.innerHTML="";
+  idInput.classList.remove("highlight-red");
+  nameInput.classList.remove("highlight-red");
+
+  if(!id || !name){
+    if(!id) idInput.classList.add("highlight-red");
+    if(!name) nameInput.classList.add("highlight-red");
+    errorDiv.innerHTML="Please fill all fields!";
+    return;
+  }
+
+  if(students.some(s=>s.id===id) || students.some(s=>s.name.toLowerCase()===name.toLowerCase())){
+    if(students.some(s=>s.id===id)) idInput.classList.add("highlight-red");
+    if(students.some(s=>s.name.toLowerCase()===name.toLowerCase())) nameInput.classList.add("highlight-red");
+    errorDiv.innerHTML="Student ID or Name already exists!";
+    return;
+  }
+
+  students.push({id,name,records:[]});
+  saveData(); updateStudentDropdown();
+  alert("Student Added!");
+  idInput.value=""; nameInput.value="";
+}
+
+// UPDATE DROPDOWN
+function updateStudentDropdown(){
+  let dropdown = document.getElementById("selectStudent");
+  dropdown.innerHTML="";
+  students.forEach(s=>{
+    let option = document.createElement("option");
+    option.value = s.id;
+    option.text = `${s.id} - ${s.name}`;
+    dropdown.add(option);
+  });
+}
+
+// ADD GRADES
+function addGrades(){
+  const studentId = document.getElementById("selectStudent").value;
+  const semester = document.getElementById("semester").value;
+  const subject = document.getElementById("subject").value.trim();
+  const prelim = parseFloat(document.getElementById("prelim").value);
+  const midterm = parseFloat(document.getElementById("midterm").value);
+  const prefinal = parseFloat(document.getElementById("prefinal").value);
+  const finals = parseFloat(document.getElementById("finals").value);
+  const student = students.find(s=>s.id===studentId);
+
+  if(!subject || isNaN(prelim) || isNaN(midterm) || isNaN(prefinal) || isNaN(finals)){
+    alert("Please fill all grade fields correctly!");
+    return;
+  }
+
+  student.records.push({semester,subject,grades:{prelim,midterm,prefinal,finals}});
+  saveData();
+  alert("Grades Added!");
+  document.getElementById("subject").value="";
+  document.getElementById("prelim").value="";
+  document.getElementById("midterm").value="";
+  document.getElementById("prefinal").value="";
+  document.getElementById("finals").value="";
+}
+
+// SEARCH STUDENT
+function searchStudent(){
+  const input=document.getElementById("searchInput").value;
+  const student=students.find(s=>s.id===input);
+  const resultDiv=document.getElementById("result");
+  const chartCanvas=document.getElementById("gradeTrend");
+  chartCanvas.style.display='none';
+
+  if(student){
+    let html=`<h3>${student.name} (${student.id})</h3>`;
+    let semesters={};
+    student.records.forEach((r,index)=>{ if(!semesters[r.semester]) semesters[r.semester]=[]; semesters[r.semester].push({...r,index}); });
+    let semAverages=[]; let allGrades=[];
+
+    for(const sem in semesters){
+      html+=`<h4>${sem}</h4><table>
+        <tr><th>Subject</th><th>Prelim</th><th>Midterm</th><th>Prefinal</th><th>Finals</th><th>Average</th><th>Remarks</th><th>Actions</th></tr>`;
+      let semTotal=0,semCount=0;
+      semesters[sem].forEach(r=>{
+        let avg=((r.grades.prelim+r.grades.midterm+r.grades.prefinal+r.grades.finals)/4).toFixed(2);
+        semTotal+=parseFloat(avg); semCount++; allGrades.push(parseFloat(avg));
+        let remark=avg>=75?'<span class="passed">Passed</span>':'<span class="failed">Failed</span>';
+        html+=`<tr>
+          <td>${r.subject}</td>
+          <td>${r.grades.prelim}</td><td>${r.grades.midterm}</td>
+          <td>${r.grades.prefinal}</td><td>${r.grades.finals}</td>
+          <td style="background:${avg<75?'#ff4d4d':'#00ff00'}; color:#000;"><b>${avg}</b></td>
+          <td>${remark}</td>
+          <td>
+            <button class="action-btn edit-btn" onclick="editGrade('${student.id}',${r.index})">Edit</button>
+            <button class="action-btn delete-btn" onclick="deleteGrade('${student.id}',${r.index})">Delete</button>
+          </td>
+        </tr>`;
+      });
+      let generalAverage=(semTotal/semCount).toFixed(2);
+      semAverages.push(parseFloat(generalAverage));
+      let genRemark=generalAverage>=75?'<span class="passed">Passed</span>':'<span class="failed">Failed</span>';
+      html+=`<tr class="average-row"><td colspan="5">General Average (${sem})</td><td>${generalAverage}</td><td>${genRemark}</td><td>-</td></tr></table>`;
+    }
+
+    // Overall GPA
+    if(semAverages.length>0){
+      let overall=(semAverages.reduce((a,b)=>a+b,0)/semAverages.length).toFixed(2);
+      let overallRemark=overall>=75?'<span class="passed">PASSED</span>':'<span class="failed">FAILED</span>';
+      html+=`<div class="overall-box">Overall GPA: ${overall} | Remarks: ${overallRemark}</div>`;
+
+      // Predictive Remark
+      let trend="";
+      if(allGrades.length>=2){
+        let first=allGrades[0], last=allGrades[allGrades.length-1];
+        if(last>first) trend="Performance is improving, keep it up!";
+        else if(last<first) trend="Performance is declining, needs focus.";
+        else trend="Performance is stable.";
+      } else { trend="Not enough data for trend analysis."; }
+      html+=`<div class="trend-box">Predictive Remark: ${trend}</div>`;
+
+      // Render Trend Chart
+      chartCanvas.style.display='block';
+      renderTrendChart(allGrades);
+    }
+
+    html+=`<button class="print-btn" onclick="printReport('${student.id}')">Print/Export Report</button>`;
+    resultDiv.innerHTML=html;
+  } else {
+    resultDiv.innerHTML=`<p style="color:red;">Student not found!</p>`;
+  }
+}
+
+// EDIT / DELETE GRADES
+function editGrade(studentId,index){
+  const student=students.find(s=>s.id===studentId);
+  const record=student.records[index];
+  let newPrelim=prompt("Enter new Prelim grade:",record.grades.prelim);
+  let newMidterm=prompt("Enter new Midterm grade:",record.grades.midterm);
+  let newPrefinal=prompt("Enter new Prefinal grade:",record.grades.prefinal);
+  let newFinals=prompt("Enter new Finals grade:",record.grades.finals);
+  if(newPrelim && newMidterm && newPrefinal && newFinals){
+    record.grades.prelim=parseFloat(newPrelim);
+    record.grades.midterm=parseFloat(newMidterm);
+    record.grades.prefinal=parseFloat(newPrefinal);
+    record.grades.finals=parseFloat(newFinals);
+    saveData();
+    alert("Grades Updated!");
+    searchStudent();
+  }
+}
+
+function deleteGrade(studentId,index){
+  const student=students.find(s=>s.id===studentId);
+  if(confirm("Are you sure you want to delete this record?")){
+    student.records.splice(index,1);
+    saveData();
+    alert("Record Deleted!");
+    searchStudent();
+  }
+}
+
+// PRINT REPORT
+function printReport(studentId){
+  const newWin=window.open("");
+  newWin.document.write(document.getElementById("result").innerHTML);
+  newWin.print();
+}
+
+// TREND CHART
+let gradeChart;
+function renderTrendChart(grades){
+  const ctx = document.getElementById('gradeTrend').getContext('2d');
+  if(gradeChart) gradeChart.destroy();
+  gradeChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+          labels: grades.map((g,i)=>`Record ${i+1}`),
+          datasets: [{
+              label: 'Average Grades',
+              data: grades,
+              borderColor: '#007bff',
+              backgroundColor: 'rgba(0,123,255,0.2)',
+              fill: true
+          }]
+      },
+      options: { responsive:true, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true, max:100}} }
+  });
+}
+
+window.onload=function(){ updateStudentDropdown(); document.getElementById('gradeTrend').style.display='none'; }
+</script>
+</body>
+</html>
